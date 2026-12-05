@@ -2,18 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapaAluno } from "@/app/aluno/mapa-aluno";
 import { FormAcao } from "@/components/form-acao";
-import {
-  ArrowLeft,
-  CalendarCheck,
-  Coins,
-  GraduationCap,
-  LockOpen,
-  Map as MapIcon,
-  ShoppingBag,
-  UserRound,
-  FileText,
-} from "lucide-react";
-import { Campo, Cartao, estiloInput, Etiqueta, Icone, pilula, TituloPagina, TOM_TEXTO } from "@/components/ui";
+import { ArrowLeft, CalendarCheck, Coins, FileText, GraduationCap, KeyRound, LockOpen, Map as MapIcon, ShoppingBag, UserRound } from "lucide-react";
+import { Campo, Cartao, estiloInput, Etiqueta, Expansivel, Icone, pilula, TituloPagina, TOM_TEXTO } from "@/components/ui";
 import { exigirPapel } from "@/lib/auth";
 import { corFalta } from "@/lib/faltas";
 import { carregarMapa } from "@/lib/mapa";
@@ -28,7 +18,7 @@ import {
   ROTULO_TIPO_ACESSO,
   statusContrato,
 } from "@/lib/contrato";
-import { ajustarGold, liberarAula, revogarAula, salvarContrato, salvarCursosAluno } from "../actions";
+import { ajustarGold, liberarAula, redefinirSenhaAluno, revogarAula, salvarContrato, salvarCursosAluno } from "../actions";
 
 export const metadata = { title: "Aluno" };
 // Depende do usuário logado: renderiza a cada requisição
@@ -117,6 +107,20 @@ export default async function AlunoDetalhePage({ params, searchParams }: PagePro
           {!aluno.ativo && <Etiqueta>inativo</Etiqueta>}
         </div>
       </div>
+
+      <Cartao titulo="Senha do aluno" icone={KeyRound}>
+        <p className="mb-2 text-sm text-texto-suave">
+          Esqueceu a senha? Defina uma nova e passe para o aluno. Ele pode trocar depois em “Minha conta”.
+        </p>
+        <Expansivel rotulo="Definir nova senha">
+          <FormAcao acao={redefinirSenhaAluno} botao="Salvar nova senha" limparAoSalvar>
+            <input type="hidden" name="aluno_id" value={id} />
+            <Campo rotulo="Nova senha (mínimo 8 caracteres)">
+              <input name="senha" type="password" required minLength={8} autoComplete="new-password" className={estiloInput} />
+            </Campo>
+          </FormAcao>
+        </Expansivel>
+      </Cartao>
 
       <div id="contrato">
         <Cartao titulo="Contrato / acesso" icone={FileText}>

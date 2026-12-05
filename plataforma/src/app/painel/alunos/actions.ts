@@ -2,11 +2,36 @@
 
 import { refresh } from "next/cache";
 import { perfilComPapel } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { EstadoAcao } from "@/components/form-acao";
 import { lerContrato } from "@/lib/contrato-form";
 
 const EQUIPE = ["admin", "diretor", "professor"] as const;
+
+/**
+ * Professor (alunos das suas turmas), coordenador (da escola) e admin (todos)
+ * definem uma nova senha para o aluno. Quem pode gerir o aluno é decidido pelo RLS.
+ */
+export async function redefinirSenhaAluno(_: EstadoAcao, formData: FormData): Promise<EstadoAcao> {
+  if (!(await perfilComPapel([...EQUIPE]))) return { erro: "Sem permissão." };
+  const alunoId = String(formData.get("aluno_id") ?? "");
+  const senha = String(formData.get("senha") ?? "");
+  if (senha.length < 8) return { erro: "A nova senha precisa ter pelo menos 8 caracteres." };
+
+  // RLS: só volta o aluno se quem está logado pode gerir ele
+  const supabase = await createClient();
+  const { data: aluno } = await supabase.from("perfis").select("id").eq("id", alunoId).eq("papel", "aluno").maybeSingle();
+  if (!aluno) return { erro: "Você não pode alterar a senha deste aluno." };
+
+  try {
+    const { error } = await createAdminClient().auth.admin.updateUserById(alunoId, { password: senha });
+    if (error) return { erro: "Não foi possível trocar a senha." };
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
+  return { ok: "Senha do aluno alterada. Passe a nova senha para ele." };
+}
 
 /** Cursos do aluno e "curso inteiro liberado" (RF43/RF44) */
 export async function salvarCursosAluno(_: EstadoAcao, formData: FormData): Promise<EstadoAcao> {

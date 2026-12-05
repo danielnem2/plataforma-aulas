@@ -170,3 +170,60 @@ export async function redefinirSenha(_: EstadoAcao, formData: FormData): Promise
   }
   return { ok: "Senha alterada." };
 }
+
+/** Coordenação/admin tira o usuário da escola (fica em "Fora da escola", sem acesso) */
+export async function removerDaEscola(_: EstadoAcao, formData: FormData): Promise<EstadoAcao> {
+  const perfil = await perfilComPapel(["admin", "diretor"]);
+  if (!perfil) return { erro: "Sem permissão." };
+  const id = String(formData.get("id") ?? "");
+  if (id === perfil.id) return { erro: "Você não pode remover a própria conta." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("perfis").update({ ativo: false }).eq("id", id).select("id");
+  if (error || !data?.length) return { erro: "Sem permissão para este usuário." };
+  refresh();
+  return { ok: "Removido da escola. Ele está agora em “Fora da escola”." };
+}
+
+/** Volta o usuário para a escola */
+export async function reativarUsuario(_: EstadoAcao, formData: FormData): Promise<EstadoAcao> {
+  if (!(await perfilComPapel(["admin", "diretor"]))) return { erro: "Sem permissão." };
+  const id = String(formData.get("id") ?? "");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("perfis").update({ ativo: true }).eq("id", id).select("id");
+  if (error || !data?.length) return { erro: "Sem permissão para este usuário." };
+  refresh();
+  return { ok: "Usuário reativado." };
+}
+
+/**
+ * Exclui o aluno de vez: login, perfil e todo o histórico (entregas, presenças, Gold, compras).
+ * Só para alunos que já estão fora da escola (desativados ou com contrato vencido).
+ */
+export async function excluirAlunoPermanente(_: EstadoAcao, formData: FormData): Promise<EstadoAcao> {
+  if (!(await perfilComPapel(["admin", "diretor"]))) return { erro: "Sem permissão." };
+  if (formData.get("confirmar") !== "on") return { erro: "Marque a caixa confirmando que tem certeza." };
+  const id = String(formData.get("id") ?? "");
+
+  // RLS: coordenador só enxerga alunos da própria escola
+  const supabase = await createClient();
+  const { data: aluno } = await supabase
+    .from("perfis")
+    .select("id, nome, ativo, acesso_fim")
+    .eq("id", id)
+    .eq("papel", "aluno")
+    .maybeSingle();
+  if (!aluno) return { erro: "Aluno não encontrado ou sem permissão." };
+  const vencido = !!aluno.acesso_fim && new Date(aluno.acesso_fim).getTime() <= Date.now();
+  if (aluno.ativo && !vencido) return { erro: "Só dá para excluir alunos que estão fora da escola." };
+
+  try {
+    const { error } = await createAdminClient().auth.admin.deleteUser(id);
+    if (error) return { erro: "Não foi possível excluir o aluno." };
+  } catch (e) {
+    return { erro: (e as Error).message };
+  }
+  refresh();
+  return { ok: `${aluno.nome} foi excluído permanentemente.` };
+}

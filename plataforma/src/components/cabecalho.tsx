@@ -1,4 +1,5 @@
-import { Coins, GraduationCap, LogOut } from "lucide-react";
+import { Coins, GraduationCap, KeyRound, LogOut } from "lucide-react";
+import Link from "next/link";
 import { sair } from "@/app/login/actions";
 import { AvisoSessao } from "@/components/aviso-sessao";
 import { BotaoTema } from "@/components/botao-tema";
@@ -32,12 +33,18 @@ export function Cabecalho({ perfil, marca }: { perfil: PerfilAtual; marca?: Marc
             <span className="sr-only">Gold</span>
           </span>
         )}
-        <span className="inline-flex items-center gap-2 text-texto-medio">
+        <Link
+          href={perfil.papel === "aluno" ? "/aluno/conta" : "/painel/conta"}
+          title="Minha conta e trocar senha"
+          className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-texto-medio hover:bg-elevado hover:text-texto"
+        >
           <Icone icone={ICONE_PAPEL[perfil.papel]} tamanho={16} className="text-texto-suave" />
           <span>
             {perfil.nome} <span className="text-texto-suave">· {ROTULO_PAPEL[perfil.papel]}</span>
           </span>
-        </span>
+          <Icone icone={KeyRound} tamanho={16} className="text-texto-suave" />
+          <span className="sr-only">— minha conta e trocar senha</span>
+        </Link>
         <form action={sair}>
           <button className={botao("secundario", "pequeno")}>
             <Icone icone={LogOut} tamanho={16} />

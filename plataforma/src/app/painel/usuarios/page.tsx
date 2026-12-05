@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { CamposContrato } from "@/components/campos-contrato";
 import { FormAcao } from "@/components/form-acao";
-import { FlaskConical, UserPlus, Users } from "lucide-react";
-import { botao, Campo, Cartao, Expansivel, Icone, Selo, estiloInput, TituloPagina, TOM_TEXTO } from "@/components/ui";
+import { CalendarX, FlaskConical, Trash2, UserCheck, UserMinus, UserPlus, Users, UserX } from "lucide-react";
+import { Aviso, botao, Campo, Cartao, estiloInput, Etiqueta, Expansivel, Icone, pilula, Selo, TituloPagina, TOM_TEXTO } from "@/components/ui";
 import { exigirPapel } from "@/lib/auth";
 import {
   agoraLocalInput,
@@ -14,7 +14,14 @@ import {
 import { ICONE_PAPEL, ROTULO_PAPEL } from "@/lib/rotulos";
 import type { Papel } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
-import { criarUsuario, editarUsuario, redefinirSenha } from "./actions";
+import {
+  criarUsuario,
+  editarUsuario,
+  excluirAlunoPermanente,
+  reativarUsuario,
+  redefinirSenha,
+  removerDaEscola,
+} from "./actions";
 
 export const metadata = { title: "Usuários" };
 // Depende do usuário logado: renderiza a cada requisição
@@ -40,6 +47,7 @@ export default async function UsuariosPage({ searchParams }: PageProps<"/painel/
   const fEscola = texto(filtros.escola);
   const fTurma = texto(filtros.turma);
   const fBusca = texto(filtros.busca).trim();
+  const abaFora = texto(filtros.aba) === "fora";
 
   const supabase = await createClient();
   let consulta = supabase
@@ -57,6 +65,23 @@ export default async function UsuariosPage({ searchParams }: PageProps<"/painel/
     supabase.from("turmas").select("id, nome, escola_id").eq("ativa", true).order("nome"),
     consulta,
   ]);
+
+  // "Fora da escola": desativados manualmente ou alunos com contrato vencido
+  const vencido = (u: Usuario) => u.papel === "aluno" && statusContrato(u).situacao === "vencido";
+  const fora = (u: Usuario) => !u.ativo || vencido(u);
+  const todos = (usuarios ?? []) as Usuario[];
+  const lista = todos.filter((u) => fora(u) === abaFora);
+  const totalFora = todos.filter(fora).length;
+  const linkAba = (fora: boolean) => {
+    const p = new URLSearchParams();
+    if (fPapel) p.set("papel", fPapel);
+    if (fEscola) p.set("escola", fEscola);
+    if (fTurma) p.set("turma", fTurma);
+    if (fBusca) p.set("busca", fBusca);
+    if (fora) p.set("aba", "fora");
+    const q = p.toString();
+    return `/painel/usuarios${q ? "?" + q : ""}`;
+  };
 
   const papeisCriaveis: Papel[] = ehAdmin ? ["diretor", "professor", "aluno", "admin"] : ["professor", "aluno"];
   const nomeEscola = (id: string | null) => escolas?.find((e) => e.id === id)?.nome ?? "—";
@@ -97,7 +122,7 @@ export default async function UsuariosPage({ searchParams }: PageProps<"/painel/
       </Campo>
     );
 
-  const contagem = (p: Papel) => usuarios?.filter((u) => u.papel === p).length ?? 0;
+  const contagem = (p: Papel) => lista.filter((u) => u.papel === p).length;
 
   return (
     <div className="flex max-w-6xl flex-col gap-6">
@@ -135,7 +160,22 @@ export default async function UsuariosPage({ searchParams }: PageProps<"/painel/
       </Cartao>
 
       <Cartao titulo="Usuários cadastrados" icone={Users}>
+        <div className="mb-4 flex flex-wrap gap-2">
+          <a href={linkAba(false)} className={pilula(!abaFora)} aria-current={!abaFora ? "page" : undefined}>
+            <Icone icone={Users} tamanho={16} /> Na escola ({todos.length - totalFora})
+          </a>
+          <a href={linkAba(true)} className={pilula(abaFora)} aria-current={abaFora ? "page" : undefined}>
+            <Icone icone={UserX} tamanho={16} /> Fora da escola ({totalFora})
+          </a>
+        </div>
+        {abaFora && (
+          <Aviso tom="info" icone={UserX} className="mb-4">
+            Aqui ficam quem foi removido da escola e os alunos com contrato vencido (entram aqui sozinhos ao vencer).
+            Eles não conseguem entrar na plataforma. Renovar o contrato ou reativar traz de volta.
+          </Aviso>
+        )}
         <form className="mb-4 grid gap-2 sm:grid-cols-5">
+          {abaFora && <input type="hidden" name="aba" value="fora" />}
           <Campo rotulo="Buscar">
             <input name="busca" defaultValue={fBusca} placeholder="Nome ou e-mail" className={estiloInput} />
           </Campo>
@@ -174,14 +214,15 @@ export default async function UsuariosPage({ searchParams }: PageProps<"/painel/
         </form>
 
         <p className="mb-3 text-sm text-texto-suave">
-          {usuarios?.length ?? 0} usuário(s) ·{" "}
+          {lista.length} usuário(s) ·{" "}
           {(["admin", "diretor", "professor", "aluno"] as Papel[])
             .map((p) => `${ROTULO_PAPEL[p]}: ${contagem(p)}`)
             .join(" · ")}
         </p>
 
         <ul className="flex flex-col divide-y divide-borda">
-          {(usuarios as Usuario[] | null)?.map((u) => {
+          {!lista.length && <li className="py-3 text-sm text-texto-suave">Ninguém aqui.</li>}
+          {lista.map((u) => {
             const podeEditar = ehAdmin || (u.papel === "professor" || u.papel === "aluno");
             return (
               <li key={u.id} className="flex flex-col gap-2 py-3">
@@ -191,7 +232,13 @@ export default async function UsuariosPage({ searchParams }: PageProps<"/painel/
                   <span className="inline-flex items-center gap-1 text-sm text-texto-medio">
                     <Icone icone={ICONE_PAPEL[u.papel]} tamanho={16} /> {ROTULO_PAPEL[u.papel]}
                   </span>
-                  <Selo ativo={u.ativo} sim="Ativo" nao="Inativo" />
+                  {!u.ativo ? (
+                    <Etiqueta tom="neutro" icone={UserMinus}>Removido da escola</Etiqueta>
+                  ) : vencido(u) ? (
+                    <Etiqueta tom="neutro" icone={CalendarX}>Contrato vencido</Etiqueta>
+                  ) : (
+                    <Selo ativo sim="Ativo" />
+                  )}
                   <span className="text-sm text-texto-suave">
                     {u.papel !== "admin" && nomeEscola(u.escola_id)}
                     {u.papel === "aluno" && ` · ${nomeTurma(u.turma_id)}`}
@@ -208,7 +255,35 @@ export default async function UsuariosPage({ searchParams }: PageProps<"/painel/
                     );
                   })()}
                 </div>
-                {podeEditar && (
+                {podeEditar && abaFora && u.id !== perfil.id && (
+                  <div className="flex flex-wrap items-start gap-6">
+                    {!u.ativo ? (
+                      <FormAcao acao={reativarUsuario} botao="Reativar" variante="secundario">
+                        <input type="hidden" name="id" value={u.id} />
+                      </FormAcao>
+                    ) : (
+                      <Link href={`/painel/alunos/${u.id}#contrato`} className={botao("secundario", "pequeno")}>
+                        <Icone icone={UserCheck} tamanho={16} /> Renovar contrato
+                      </Link>
+                    )}
+                    {u.papel === "aluno" && (
+                      <Expansivel rotulo="Excluir permanentemente">
+                        <FormAcao acao={excluirAlunoPermanente} botao="Excluir para sempre" variante="perigo">
+                          <input type="hidden" name="id" value={u.id} />
+                          <Aviso tom="perigo" icone={Trash2}>
+                            Apaga o login de <strong>{u.nome}</strong> e todo o histórico: tarefas entregues, presenças,
+                            Gold e compras. <strong>Não dá para desfazer.</strong>
+                          </Aviso>
+                          <label className="flex min-h-10 items-center gap-2 text-sm text-texto-medio">
+                            <input type="checkbox" name="confirmar" required /> Tenho certeza que quero excluir{" "}
+                            {u.nome} permanentemente
+                          </label>
+                        </FormAcao>
+                      </Expansivel>
+                    )}
+                  </div>
+                )}
+                {podeEditar && !abaFora && (
                   <div className="flex flex-wrap gap-6">
                     <Expansivel rotulo="Editar">
                       <FormAcao acao={editarUsuario}>
@@ -240,6 +315,17 @@ export default async function UsuariosPage({ searchParams }: PageProps<"/painel/
                           <Campo rotulo="Nova senha (mín. 8)">
                             <input name="senha" type="password" required minLength={8} autoComplete="new-password" className={estiloInput} />
                           </Campo>
+                        </FormAcao>
+                      </Expansivel>
+                    )}
+                    {u.id !== perfil.id && (
+                      <Expansivel rotulo="Remover da escola">
+                        <FormAcao acao={removerDaEscola} botao="Remover da escola" variante="perigo">
+                          <input type="hidden" name="id" value={u.id} />
+                          <p className="text-sm text-texto-medio">
+                            {u.nome} perde o acesso e vai para “Fora da escola”. O histórico fica guardado e dá para
+                            reativar depois.
+                          </p>
                         </FormAcao>
                       </Expansivel>
                     )}

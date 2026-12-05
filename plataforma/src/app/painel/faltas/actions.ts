@@ -24,7 +24,7 @@ export async function marcarFaltaVista(_: EstadoAcao, formData: FormData): Promi
 
 /** Cadastra um dia sem aula (feriado/recesso) — RF99 */
 export async function criarDiaSemAula(_: EstadoAcao, formData: FormData): Promise<EstadoAcao> {
-  const perfil = await perfilComPapel(["admin", "diretor", "professor"]);
+  const perfil = await perfilComPapel(["admin", "diretor"]);
   if (!perfil) return { erro: "Sem permissão." };
   const data = String(formData.get("data") ?? "");
   const turmaId = String(formData.get("turma_id") ?? "") || null;
@@ -52,7 +52,7 @@ export async function criarDiaSemAula(_: EstadoAcao, formData: FormData): Promis
 }
 
 export async function excluirDiaSemAula(_: EstadoAcao, formData: FormData): Promise<EstadoAcao> {
-  if (!(await perfilComPapel(["admin", "diretor", "professor"]))) return { erro: "Sem permissão." };
+  if (!(await perfilComPapel(["admin", "diretor"]))) return { erro: "Sem permissão." };
   const id = String(formData.get("id") ?? "");
   const supabase = await createClient();
   const { data, error } = await supabase.from("semanas_sem_aula").delete().eq("id", id).select("id");

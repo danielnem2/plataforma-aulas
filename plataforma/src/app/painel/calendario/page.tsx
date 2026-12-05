@@ -11,7 +11,7 @@ export const metadata = { title: "Dias sem aula" };
 export const instant = false;
 
 export default async function CalendarioPage() {
-  const perfil = await exigirPapel(["admin", "diretor", "professor"]);
+  const perfil = await exigirPapel(["admin", "diretor"]);
   const supabase = await createClient();
 
   // Professor só lança para as suas turmas

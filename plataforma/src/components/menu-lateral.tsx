@@ -46,7 +46,7 @@ const SECOES: Secao[] = [
       { href: "/painel/escolas", rotulo: "Escolas", icone: School, papeis: ["admin"] },
       { href: "/painel/turmas", rotulo: "Turmas", icone: Layers, papeis: ["admin", "diretor"] },
       { href: "/painel/usuarios", rotulo: "Usuários", icone: Users, papeis: ["admin", "diretor"] },
-      { href: "/painel/calendario", rotulo: "Dias sem aula", icone: CalendarOff, papeis: EQUIPE },
+      { href: "/painel/calendario", rotulo: "Dias sem aula", icone: CalendarOff, papeis: ["admin", "diretor"] },
     ],
   },
 ];
