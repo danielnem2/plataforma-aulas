@@ -4,8 +4,8 @@
 
 -- Cursos
 insert into public.cursos (nome, descricao, ordem) values
-  ('Desenvolvedor Júnior', 'Trilha inicial de desenvolvimento de jogos', 1),
-  ('Desenvolvedor Pleno',  'Trilha avançada de desenvolvimento de jogos', 2);
+  ('Unity', 'Desenvolvimento de jogos com Unity', 1),
+  ('Blender', 'Modelagem 3D com Blender', 2);
 
 -- ---------------------------------------------------------------------
 -- Primeiro administrador

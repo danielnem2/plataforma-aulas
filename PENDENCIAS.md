@@ -56,7 +56,7 @@ Se algo der erro, me diga a tela e o que fez — eu olho o log do servidor.
   - Professor vê os contratos da turma, mas só coordenação/admin altera.
 
 ## 6. Dados de teste que deixei no banco
-- Aula **"[TESTE] Aula de teste"** no curso Júnior — está **inativa** (não aparece para alunos). Pode deixar ou reaproveitar editando.
+- Nenhum. Os cursos de teste (Desenvolvedor Júnior e Pleno) e suas aulas foram apagados; o curso atual é **Unity**.
 
 ## 7. Não implementado (e por quê)
 | Requisito | Motivo |
