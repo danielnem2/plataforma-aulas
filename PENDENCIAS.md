@@ -48,6 +48,7 @@ Se algo der erro, me diga a tela e o que fez — eu olho o log do servidor.
 - **Senhas**: todos trocam a própria senha em "Minha conta" (clicar no nome no topo; pede a senha atual). Professor (alunos das suas turmas), coordenador (da escola) e ADM (todos) definem nova senha do aluno na página do aluno.
 - **Professor não tem Gestão**: não cadastra dias sem aula (migração `0008`, já rodada); só admin e coordenação.
 - **Usuários → Fora da escola**: removidos pela coordenação/ADM ("Remover da escola") e alunos com contrato vencido (automático). Sem acesso; "Reativar" ou renovar o contrato traz de volta. Lá dá para **excluir o aluno permanentemente** (caixa de confirmação) — apaga login e todo o histórico.
+- **Despertador do banco**: a Vercel chama /api/manter-ativo todo dia às 10h UTC (vercel.json) e faz um `select 1` (função `ping`, migração 0009). Evita a pausa do Supabase gratuito por 7 dias sem uso. Se um dia pausar mesmo assim: Supabase → projeto → **Resume project** (dados não se perdem).
 - **Contratos** (migração `0003_contratos.sql`, já rodada):
   - Contrato de N meses começa 00:00 da data de início; o último dia de acesso é a véspera da mesma data N meses depois (24/11 + 6 meses → acesso até 23/05).
   - Aula experimental: 24h a partir da data/hora escolhida (padrão: agora).
